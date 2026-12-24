@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Shop Manager</title><link rel="icon" id="icon">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101215;color:#f7f7f8;font:15px/1.5 system-ui;--line:#32363e;color-scheme:dark}
+header,section,footer,.flex{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{background:#17191e;border-bottom:1px solid var(--line);padding:19px 6%}img{width:114px;max-height:56px;object-fit:contain}
+main,footer{width:min(1120px,90%);margin:auto}main{padding:42px 0 28px}small,footer,label{color:#aeb5c1;font-size:13px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-2px}h2{letter-spacing:-.7px}
+strong,.tag{font:bold 12px monospace;text-transform:uppercase;letter-spacing:1.5px;color:var(--a)}
+button,input,select{font:inherit;background:#111418;color:inherit;border:1px solid #414650;padding:11px 15px;border-radius:7px;min-width:0}
+button{cursor:pointer;font-weight:600}button:hover,button.active{border-color:var(--a);color:var(--a)}button.primary{background:var(--a);color:#151617;border:none}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 36px}
+article,dialog,#list{background:#1b1e23;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+article{padding:21px;background:linear-gradient(125deg,#22262c,#191b20)}article b{display:block;font-size:clamp(21px,3vw,32px);letter-spacing:-1px;overflow-wrap:anywhere}
+article:first-child{border-top:3px solid var(--a)}nav{display:flex;gap:6px;overflow:auto;padding:14px 0}nav button{white-space:nowrap;font-size:13px}
+.row{width:100%;border:none;border-bottom:1px solid var(--line);border-radius:0;background:none;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr auto;text-align:left;align-items:center;gap:12px;padding:19px}
+.row:hover{background:#252931}small{display:block;font-weight:400}.badge{justify-self:start;font-size:12px;padding:5px 10px;border-radius:20px;background:#303641;color:#c5d6ef}.s1{background:#42351f;color:#ffcf6f}.s2{background:#193b33;color:#88e0ba}
+dialog{width:min(540px,95%);color:inherit;overflow:auto;padding:26px}dialog::backdrop{background:#050609cf}
+form{display:grid;gap:15px}label input,label select{display:block;width:100%;margin-top:4px;color:white}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}output{padding:14px;background:#111418;border-radius:8px}output p{display:flex;justify-content:space-between;padding:4px 0}footer{padding-bottom:25px}
+@media(max-width:740px){.grid{grid-template-columns:1fr 1fr;gap:8px}article{padding:12px}.row{grid-template-columns:1fr auto;padding:14px}.row i,header .full{display:none}main{padding-top:24px}header img{width:86px}#search{width:100%}}
+@media print{body{background:white;color:black}main,footer,header,button,.actions{display:none!important}dialog[open]{position:static;width:100%;max-height:none;color:black;background:white;border:none}dialog::backdrop{background:white}label,input,select,output,small,label input,label select,strong{color:black;background:white;border:none}}
+</style></head><body>
+<header><div class="flex"><img id="logo" alt=""><div class="full"><b id="brand"></b><small>Shop Manager</small></div></div><strong>● Interactive demo</strong></header>
+<main><section><div><strong id="date"></strong><h1>Shop overview</h1></div><button class="primary" id="add">＋ New work order</button></section>
+<div class="grid" id="stats"></div><section><h2>Work orders</h2><input type="search" id="search" placeholder="Search orders or services" aria-label="Search orders"></section>
+<nav id="filters"></nav><div id="list"></div></main>
+<footer>Sample rates and projects only. Changes stay in this tab. Use fictional data.<button id="reset">Reset demo</button></footer>
+<dialog id="editor"><form id="order">
+<section><strong id="number"></strong><button type="button" id="closeBtn" aria-label="Close">×</button></section>
+<label>Project or vehicle<input id="project" maxlength="60" required pattern=".*\S.*"></label>
+<div class="pair"><label>Service<select id="service"></select></label><label>Status<select id="stage"></select></label>
+<label>Labor hours<input id="hours" type="number" min="0" max="9999" step=".01" required></label>
+<label>Hourly rate ($)<input id="rate" type="number" min="0" max="9999" step=".01" required></label>
+<label>Parts ($)<input id="parts" type="number" min="0" max="999999" step=".01" required></label>
+<label>Paid to date ($)<input id="paid" type="number" min="0" step=".01" required></label>
+<label>Start date<input id="start" type="date"></label></div>
+<output id="bill"></output><small>Sample estimate before tax. Payments apply to parts first.</small>
+<section class="actions"><button type="button" id="printBtn">Print estimate</button><button class="primary">Save order</button></section>
+</form></dialog>
+<script src="company.js"></script><script>
+const c=window.company,$=id=>document.getElementById(id),key=c.id+'-preview-v1'
+document.title=c.name+' | Shop Manager'
+$('brand').textContent=c.name
+$('logo').src=c.logo
+$('logo').alt=c.initials
+$('icon').href=c.icon
+document.body.style.setProperty('--a',c.accent)
+$('date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
+const cents=n=>Math.round(n*100), labor=j=>cents(j.hours*j.rate), total=j=>labor(j)+cents(j.parts), due=j=>total(j)-cents(j.paid)
+const seed=()=>c.samples.map(([project,service,hours,parts,stage,paid],i)=>({project,service,hours,parts,stage,paid,id:1001+i,rate:c.rate,start:''}))
+let jobs=seed(),filter=-1,current
+try{jobs=JSON.parse(sessionStorage.getItem(key))||jobs}catch{}
+const fields=['project','service','hours','parts','stage','paid','rate','start']
+function read(){let j={id:current};for(let f of fields)j[f]=['project','start'].includes(f)?$(f).value:+$(f).value;return j}
+function save(){try{sessionStorage.setItem(key,JSON.stringify(jobs))}catch{}render()}
+function bill(){
+ let j=read(),p=cents(j.parts),d=Math.round(p*c.depositPercent/100),a=cents(j.paid)
+ $('paid').max=total(j)/100
+ $('bill').innerHTML=[['Parts deposit remaining',Math.max(0,d-a)],['Midpoint parts remaining',Math.max(0,p-Math.max(d,a))],['Labor remaining at delivery',Math.max(0,labor(j)-Math.max(0,a-p))],['Estimated total',total(j)],['Balance',due(j)]].map(([k,v])=>'<p>'+k+'<b>'+money(v)+'</b></p>').join('')
+}
+function edit(j){
+ current=j.id
+ $('number').textContent=c.name+' / #'+current
+ for(let f of fields)$(f).value=j[f]
+ bill();$('editor').showModal()
+}
+function render(){
+ let open=jobs.filter(j=>j.stage!==c.stages.length-1)
+ $('stats').innerHTML=[['Active orders',open.length],['Labor hours',+open.reduce((s,j)=>s+j.hours,0).toFixed(2)],['Payments recorded',money(jobs.reduce((s,j)=>s+cents(j.paid),0))],['Outstanding',money(jobs.reduce((s,j)=>s+due(j),0))]].map(([k,v])=>'<article><small>'+k+'</small><b>'+v+'</b></article>').join('')
+ $('filters').replaceChildren()
+ ;['All orders',...c.stages].forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=i-1===filter?'active':'';b.onclick=()=>{filter=i-1;render()};$('filters').append(b)})
+ let list=$('list');list.replaceChildren()
+ for(let j of jobs){
+ if(filter!==-1&&filter!==j.stage||![j.project,c.services[j.service],'#'+j.id].join(' ').toLowerCase().includes($('search').value.toLowerCase().trim()))continue
+ let b=document.createElement('button');b.className='row'
+ b.innerHTML='<span><small>#'+j.id+' · '+(j.start||'Unscheduled')+'</small><b></b></span><span class="badge s'+j.stage+'"></span><span><small>Labor</small>'+j.hours+' hr</span><span><small>Balance</small>'+money(due(j))+'</span><i>›</i>'
+ b.querySelector('b').textContent=j.project
+ b.querySelector('.badge').textContent=c.stages[j.stage]
+ let note=document.createElement('small');note.textContent=c.services[j.service];b.firstChild.append(note)
+ b.onclick=()=>edit(j);list.append(b)
+ }
+ if(!list.children.length)list.innerHTML='<article>No matching work orders. Try another filter or create an order.</article>'
+}
+for(let f of ['service','stage'])c[f+'s'].forEach((s,i)=>$(f).add(new Option(s,i)))
+$('order').oninput=bill
+$('order').onsubmit=e=>{e.preventDefault();let j=read();jobs=[j,...jobs.filter(o=>o.id!==current)];$('editor').close();filter=-1;$('search').value='';save()}
+$('printBtn').onclick=()=>{if($('order').reportValidity())window.print()}
+$('add').onclick=()=>edit({id:Math.max(1000,...jobs.map(j=>j.id))+1,project:'',service:0,stage:0,hours:1,parts:0,paid:0,rate:c.rate,start:''})
+$('closeBtn').onclick=()=>$('editor').close()
+$('search').oninput=render
+$('reset').onclick=()=>{if(confirm('Replace changes in this demo tab with sample orders?')){jobs=seed();filter=-1;$('search').value='';save()}}
+render()
+</script></body></html>
