@@ -1,17 +1,9 @@
-# Launch another shop demo
+# Configure a sales demo
 
-Copy index.html and company.js to a new repository with its own branding. Keep client artwork out of other deployments. Open company.js in GitHub and use the pencil to edit it.
+Copy the two HTML files and company.js to a fresh repository. Supply the new client's own transparent logo, favicon.svg, favicon.ico and icon.png. Edit company.js to change the storage ID, company identity, accent, example rates, sample projects, headline and three service titles. Use a unique id for each demo. Use trusted plain text only. Adjust the accompanying automotive copy in website.html for the client's services. Publish from main at the repository root.
 
-1. Give id a unique lowercase slug. Set name, initials and a light accent color in hex.
-2. Upload a transparent wide logo and a square favicon. Set logo and icon to their exact filenames, including capitalization.
-3. Set the fictional hourly rate and depositPercent (0–100). Replace services and stages. Keep the last stage for delivered work.
-4. Set samples to [] for an empty board or add fictional rows. Each row is [project title, service index, hours, parts dollars, stage index, paid dollars]. Indexes start at zero. Change id when reordering services or stages.
-5. Enable Pages from main at the root. Test a new order, partial payment, print preview, mobile layout and reset in a new tab.
+## Walkthrough
 
-## Five-minute walkthrough
+Open the sample order. Review the parts and labor lines, edit the estimate and record a fictional approval. For the default sample, record $800 at intake, $1,200 midway and $800 at completion. Receive parts in Inventory and issue one against the order. Review Expenses and Reports, export the CSV, then export a JSON backup in Settings. Practice records are browser-local. Use Reset practice to reload the sample.
 
-Open Project Apex. With $2,000 parts, 40% deposit and 10 hours at $100, $800 has already been recorded. Change paid to $2,000 and mark Ready. The remaining balance is $1,000 for labor. Print the estimate, then record $3,000 total and mark Delivered. Reset to repeat.
-
-## Scope
-
-Sales preview only. Everything committed is public. Use only sample data. The tab uses session storage and has no shared database or payment processing. A separate deployment is for presentation only. Before handling customer information add authentication, server-side permissions and validation, isolated persistent storage, backup recovery, payment history and approved invoice and tax rules.
+The connected local and cloud implementations are separate. Keep them and their settings out of this public preview. Use separate origins and authenticated data storage for client deployments.

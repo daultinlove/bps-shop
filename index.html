@@ -1,96 +1,136 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Shop Manager</title><link rel="icon" id="icon">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#101215;color:#f7f7f8;font:15px/1.5 system-ui;--line:#32363e;color-scheme:dark}
-header,section,footer,.flex{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-header{background:#17191e;border-bottom:1px solid var(--line);padding:19px 6%}img{width:114px;max-height:56px;object-fit:contain}
-main,footer{width:min(1120px,90%);margin:auto}main{padding:42px 0 28px}small,footer,label{color:#aeb5c1;font-size:13px}
-h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-2px}h2{letter-spacing:-.7px}
-strong,.tag{font:bold 12px monospace;text-transform:uppercase;letter-spacing:1.5px;color:var(--a)}
-button,input,select{font:inherit;background:#111418;color:inherit;border:1px solid #414650;padding:11px 15px;border-radius:7px;min-width:0}
-button{cursor:pointer;font-weight:600}button:hover,button.active{border-color:var(--a);color:var(--a)}button.primary{background:var(--a);color:#151617;border:none}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 36px}
-article,dialog,#list{background:#1b1e23;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-article{padding:21px;background:linear-gradient(125deg,#22262c,#191b20)}article b{display:block;font-size:clamp(21px,3vw,32px);letter-spacing:-1px;overflow-wrap:anywhere}
-article:first-child{border-top:3px solid var(--a)}nav{display:flex;gap:6px;overflow:auto;padding:14px 0}nav button{white-space:nowrap;font-size:13px}
-.row{width:100%;border:none;border-bottom:1px solid var(--line);border-radius:0;background:none;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr auto;text-align:left;align-items:center;gap:12px;padding:19px}
-.row:hover{background:#252931}small{display:block;font-weight:400}.badge{justify-self:start;font-size:12px;padding:5px 10px;border-radius:20px;background:#303641;color:#c5d6ef}.s1{background:#42351f;color:#ffcf6f}.s2{background:#193b33;color:#88e0ba}
-dialog{width:min(540px,95%);color:inherit;overflow:auto;padding:26px}dialog::backdrop{background:#050609cf}
-form{display:grid;gap:15px}label input,label select{display:block;width:100%;margin-top:4px;color:white}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}output{padding:14px;background:#111418;border-radius:8px}output p{display:flex;justify-content:space-between;padding:4px 0}footer{padding-bottom:25px}
-@media(max-width:740px){.grid{grid-template-columns:1fr 1fr;gap:8px}article{padding:12px}.row{grid-template-columns:1fr auto;padding:14px}.row i,header .full{display:none}main{padding-top:24px}header img{width:86px}#search{width:100%}}
-@media print{body{background:white;color:black}main,footer,header,button,.actions{display:none!important}dialog[open]{position:static;width:100%;max-height:none;color:black;background:white;border:none}dialog::backdrop{background:white}label,input,select,output,small,label input,label select,strong{color:black;background:white;border:none}}
-</style></head><body>
-<header><div class="flex"><img id="logo" alt=""><div class="full"><b id="brand"></b><small>Shop Manager</small></div></div><strong>● Interactive demo</strong></header>
-<main><section><div><strong id="date"></strong><h1>Shop overview</h1></div><button class="primary" id="add">＋ New work order</button></section>
-<div class="grid" id="stats"></div><section><h2>Work orders</h2><input type="search" id="search" placeholder="Search orders or services" aria-label="Search orders"></section>
-<nav id="filters"></nav><div id="list"></div></main>
-<footer>Sample rates and projects only. Changes stay in this tab. Use fictional data.<button id="reset">Reset demo</button></footer>
-<dialog id="editor"><form id="order">
-<section><strong id="number"></strong><button type="button" id="closeBtn" aria-label="Close">×</button></section>
-<label>Project or vehicle<input id="project" maxlength="60" required pattern=".*\S.*"></label>
-<div class="pair"><label>Service<select id="service"></select></label><label>Status<select id="stage"></select></label>
-<label>Labor hours<input id="hours" type="number" min="0" max="9999" step=".01" required></label>
-<label>Hourly rate ($)<input id="rate" type="number" min="0" max="9999" step=".01" required></label>
-<label>Parts ($)<input id="parts" type="number" min="0" max="999999" step=".01" required></label>
-<label>Paid to date ($)<input id="paid" type="number" min="0" step=".01" required></label>
-<label>Start date<input id="start" type="date"></label></div>
-<output id="bill"></output><small>Sample estimate before tax. Payments apply to parts first.</small>
-<section class="actions"><button type="button" id="printBtn">Print estimate</button><button class="primary">Save order</button></section>
-</form></dialog>
-<script src="company.js"></script><script>
-const c=window.company,$=id=>document.getElementById(id),key=c.id+'-preview-v1'
-document.title=c.name+' | Shop Manager'
-$('brand').textContent=c.name
-$('logo').src=c.logo
-$('logo').alt=c.initials
-$('icon').href=c.icon
-document.body.style.setProperty('--a',c.accent)
-$('date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
-const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
-const cents=n=>Math.round(n*100), labor=j=>cents(j.hours*j.rate), total=j=>labor(j)+cents(j.parts), due=j=>total(j)-cents(j.paid)
-const seed=()=>c.samples.map(([project,service,hours,parts,stage,paid],i)=>({project,service,hours,parts,stage,paid,id:1001+i,rate:c.rate,start:''}))
-let jobs=seed(),filter=-1,current
-try{jobs=JSON.parse(sessionStorage.getItem(key))||jobs}catch{}
-const fields=['project','service','hours','parts','stage','paid','rate','start']
-function read(){let j={id:current};for(let f of fields)j[f]=['project','start'].includes(f)?$(f).value:+$(f).value;return j}
-function save(){try{sessionStorage.setItem(key,JSON.stringify(jobs))}catch{}render()}
-function bill(){
- let j=read(),p=cents(j.parts),d=Math.round(p*c.depositPercent/100),a=cents(j.paid)
- $('paid').max=total(j)/100
- $('bill').innerHTML=[['Parts deposit remaining',Math.max(0,d-a)],['Midpoint parts remaining',Math.max(0,p-Math.max(d,a))],['Labor remaining at delivery',Math.max(0,labor(j)-Math.max(0,a-p))],['Estimated total',total(j)],['Balance',due(j)]].map(([k,v])=>'<p>'+k+'<b>'+money(v)+'</b></p>').join('')
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BPS Shop Manager</title><meta name="robots" content="noindex"><link rel="icon" href="favicon.ico"><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="apple-touch-icon" href="icon.png"><script src="company.js"></script><style>*{box-sizing:border-box}body{margin:0;background:#101113;color:#eee;font:15px system-ui}header{padding:22px 5%;border-bottom:3px solid var(--gold);background:#191a1d}h1,h2,h3{margin:0 0 12px}h1{color:var(--gold);font-size:32px}small,.muted{color:#aaa}nav{display:flex;gap:8px;flex-wrap:wrap;padding:16px 5%;background:#191a1d}main{max-width:2000px;margin:auto;padding:24px}button,input,select,textarea{font:inherit;padding:10px;border:1px solid #454545;border-radius:6px;background:#252629;color:#eee;max-width:100%}button{cursor:pointer}button.gold,nav button.active{background:var(--gold);color:#111;font-weight:bold}label{display:grid;gap:5px;color:#bbb;font-size:13px}form,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}.card{background:#1c1d20;border:1px solid #333;border-radius:10px;padding:18px;margin-bottom:16px}.metric{font-size:28px;color:var(--gold);font-weight:bold}.scroll{overflow:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px;border-bottom:1px solid #393939;white-space:nowrap}p{line-height:1.5}.bar{height:8px;background:#444;border-radius:5px;overflow:hidden}.bar i{display:block;background:var(--gold);height:100%}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}@media print{body{background:white;color:black}header,nav,.no-print,button,form{display:none!important}.card{background:white;color:black;border:0}.muted,small,label{color:#444}.metric{color:black}main{padding:0}}.line{display:grid;grid-template-columns:1fr 2fr repeat(3,1fr) auto;gap:9px;align-items:end;margin:10px 0}fieldset{grid-column:1/-1;min-width:0;border:0;padding:0}textarea{background:#111;color:white;width:100%;padding:9px}input,select,textarea,label{min-width:0}td:nth-child(2){white-space:normal;overflow-wrap:anywhere} @media(max-width:850px){.line{grid-template-columns:1fr 1fr}form{grid-template-columns:1fr!important}main{padding:12px}}@media print{.card{break-inside:avoid}.scroll{overflow:visible}table{font-size:10pt}td,th{white-space:normal;padding:5px}}@media screen{header{background:linear-gradient(108deg,#191b20 70%,#302811 70% 72%,#191b20 72%);padding:22px 5%}nav{position:sticky;top:0;z-index:2;background:#101114;padding:12px 5%}nav button{border:0;border-radius:5px}small{letter-spacing:.06em}button:hover{border-color:var(--gold)}.card{border-radius:7px;background:#191b20}summary{margin:1em 0;cursor:pointer;color:#edbe49}input:focus,textarea:focus{outline:2px solid var(--gold)}}@media(max-width:600px){nav{position:static}nav button{font-size:13px;padding:8px}.card{padding:12px}header h1{font-size:25px}}@media screen{header{overflow:auto}main{max-width:1440px;margin:auto}.card{border:1px solid #33363b;border-radius:12px}nav{display:flex;flex-wrap:wrap;gap:5px}nav button{margin:0}header h1{margin:5px 0;letter-spacing:-1px}button{cursor:pointer}input,select,textarea{max-width:100%}.grid>*{min-width:0;overflow-wrap:anywhere}}@media(max-width:600px){header img{float:none!important;display:block;margin-bottom:10px}.grid{grid-template-columns:1fr!important}} </style><header><img id="mark" style="width:min(35%,190px);float:right" alt=""><small>LOVE CRAFTED DIGITAL / PILOT 05</small><h1>Shop Manager</h1><small id="identity"></small> &nbsp; <a style="color:var(--gold);display:inline-block;padding:6px 0" href="website.html">Customer website ↗</a></header><script>
+document.title=shop.initials+' Shop Manager'
+document.getElementById('identity').textContent=shop.name
+document.getElementById('mark').src=shop.logo
+document.getElementById('mark').alt=shop.initials
+</script><nav id="nav"></nav><main id="main"></main><script>function stockQty(part){
+ return part.events.reduce((q,x)=>q+x.qty,0)
 }
-function edit(j){
- current=j.id
- $('number').textContent=c.name+' / #'+current
- for(let f of fields)$(f).value=j[f]
- bill();$('editor').showModal()
+function stockPage(){
+ const parts=db.inventory||[]
+ return `<h2>Parts inventory</h2><div class="grid">${metric('On hand at reference cost',M(sum(parts.map(p=>stockQty(p)*p.cost))))}${metric('At or below reorder level',parts.filter(p=>stockQty(p)<=p.min).length)}</div>
+ <div class="card"><h3>New part</h3><form onsubmit="newPart(event)">
+ ${field('SKU','sku','','text','required maxlength=45')}${field('Description','description','','text','required')}${field('Vendor','vendor')}${num('Reference cost','cost',0)}${field('Reorder at','min',1,'number','min=0 step=1 required')}<button class="gold">Add part</button></form></div>
+ ${parts.map(p=>`<div class="card"><small>${E(p.sku)} / ${E(p.vendor)}</small><h3>${E(p.description)} · ${stockQty(p)} on hand ${stockQty(p)<=p.min?' · Reorder':''}</h3>
+ <p>${M(p.cost)} each · Reorder at ${p.min}. Stock changes do not post expenses or change invoices.</p>
+ <form onsubmit="movePart(event,'${p.id}')"><label>Movement<select name="kind"><option>Receive</option><option>Issue</option><option>Return to stock</option></select></label>
+ ${field('Quantity','qty',1,'number','min=1 step=1 required')}<label>Job for issue or return<select name="job"><option value="">Receiving</option>${db.jobs.map(j=>`<option value="${j.id}">${j.id} · ${E(j.vehicle)}</option>`).join('')}</select></label>${field('PO or note','note','','text','required')}<button>Record</button></form>
+ <details><summary>Movement history</summary>${table(['Date','Movement','Qty','Job','Note'],p.events.map(x=>`<tr><td>${E(x.date)}</td><td>${E(x.kind)}</td><td>${x.qty}</td><td>${E(x.job)}</td><td>${E(x.note)}</td></tr>`))}</details></div>`).join('')}`
 }
-function render(){
- let open=jobs.filter(j=>j.stage!==c.stages.length-1)
- $('stats').innerHTML=[['Active orders',open.length],['Labor hours',+open.reduce((s,j)=>s+j.hours,0).toFixed(2)],['Payments recorded',money(jobs.reduce((s,j)=>s+cents(j.paid),0))],['Outstanding',money(jobs.reduce((s,j)=>s+due(j),0))]].map(([k,v])=>'<article><small>'+k+'</small><b>'+v+'</b></article>').join('')
- $('filters').replaceChildren()
- ;['All orders',...c.stages].forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.className=i-1===filter?'active':'';b.onclick=()=>{filter=i-1;render()};$('filters').append(b)})
- let list=$('list');list.replaceChildren()
- for(let j of jobs){
- if(filter!==-1&&filter!==j.stage||![j.project,c.services[j.service],'#'+j.id].join(' ').toLowerCase().includes($('search').value.toLowerCase().trim()))continue
- let b=document.createElement('button');b.className='row'
- b.innerHTML='<span><small>#'+j.id+' · '+(j.start||'Unscheduled')+'</small><b></b></span><span class="badge s'+j.stage+'"></span><span><small>Labor</small>'+j.hours+' hr</span><span><small>Balance</small>'+money(due(j))+'</span><i>›</i>'
- b.querySelector('b').textContent=j.project
- b.querySelector('.badge').textContent=c.stages[j.stage]
- let note=document.createElement('small');note.textContent=c.services[j.service];b.firstChild.append(note)
- b.onclick=()=>edit(j);list.append(b)
- }
- if(!list.children.length)list.innerHTML='<article>No matching work orders. Try another filter or create an order.</article>'
+function newPart(e){
+ e.preventDefault();let a=Object.fromEntries(new FormData(e.target))
+ a.sku=a.sku.trim().toUpperCase()
+ db.inventory??=[]
+ if(!a.sku||db.inventory.some(p=>p.sku===a.sku))return alert('Enter a unique SKU.')
+ db.inventory.unshift({...a,id:id(),min:+a.min,cost:+a.cost,events:[]});save()
 }
-for(let f of ['service','stage'])c[f+'s'].forEach((s,i)=>$(f).add(new Option(s,i)))
-$('order').oninput=bill
-$('order').onsubmit=e=>{e.preventDefault();let j=read();jobs=[j,...jobs.filter(o=>o.id!==current)];$('editor').close();filter=-1;$('search').value='';save()}
-$('printBtn').onclick=()=>{if($('order').reportValidity())window.print()}
-$('add').onclick=()=>edit({id:Math.max(1000,...jobs.map(j=>j.id))+1,project:'',service:0,stage:0,hours:1,parts:0,paid:0,rate:c.rate,start:''})
-$('closeBtn').onclick=()=>$('editor').close()
-$('search').oninput=render
-$('reset').onclick=()=>{if(confirm('Replace changes in this demo tab with sample orders?')){jobs=seed();filter=-1;$('search').value='';save()}}
-render()
-</script></body></html>
+function movePart(e,i){
+ e.preventDefault();let a=Object.fromEntries(new FormData(e.target)),p=db.inventory.find(x=>x.id===i)
+ let q=Number(a.qty)
+ if(!Number.isSafeInteger(q)||q<=0)return alert('Use whole units.')
+ if(a.kind==='Receive')a.job=''
+ else if(!db.jobs.some(j=>j.id===a.job))return alert('Choose a work order.')
+ if(a.kind==='Issue')q=-q
+ if(stockQty(p)+q<0)return alert('Insufficient stock.')
+ if(a.kind==='Return to stock'&&q+sum(p.events.filter(x=>x.job===a.job).map(x=>x.qty))>0)return alert('Return exceeds issued quantity.')
+ p.events.push({...a,qty:q,date:today()});save()
+}
+function attention(){
+ const pending=db.jobs.filter(j=>j.status!=='Released'&&(!j.authorization&&!j.reply?.startsWith('Approve ·')||j.status==='Finished'))
+ return `<div class="card"><small>SHOP FLOOR</small><h2>Needs attention</h2>${pending.map(j=>`<p><button onclick="openJob('${j.id}')">${j.id} ↗</button> ${E(j.vehicle)} · ${j.status==='Finished'?'Ready for closeout · '+M(total(j)-paid(j)):'Review authorization'}</p>`).join('')||'No pending approvals or closeouts.'}</div>`
+}
+
+function lineRow(l={}){
+ return `<div class="line"><label>Type<select onchange="preview()"><option>Part</option><option ${l.kind==='Labor'?'selected':''}>Labor</option></select></label>
+ ${field('Item or operation','item',l.item,'text','required maxlength=120')}
+ ${field('Qty or hours','qty',l.qty??1,'number','min=".01" step=".01" required')}
+ ${num('Unit price / rate','price',l.price??0)}
+ ${num('Unit cost (internal)','unit',l.unit??0)}
+ <button type="button" onclick="this.parentElement.remove();preview()">Remove</button></div>`
+}
+function collect(box){
+ return Array.from(box.querySelectorAll('.line'),row=>{
+ let [kind,item,qty,price,unit]=Array.from(row.querySelectorAll('select,input'),i=>i.value)
+ return {kind,item,qty:+qty,price:+price,unit:+unit}
+ })
+}
+function tally(lines,kind,key='price'){
+ return round(sum(lines.filter(l=>l.kind===kind).map(l=>round(l.qty*l[key]))))
+}
+function preview(){
+ const ls=collect($('items'))
+ $('summary').textContent='Parts '+M(tally(ls,'Part'))+'  •  Labor '+M(tally(ls,'Labor'))+'  •  Projected margin before overhead '+M(tally(ls,'Part')+tally(ls,'Labor')-tally(ls,'Part','unit')-tally(ls,'Labor','unit'))
+}
+function itemEditor(j){
+ let items=j?.lines||[]
+ return `<div style="grid-column:1/-1"><label><input style="width:auto" type="checkbox" id="useLines" ${items.length?'checked':''} onchange="toggleLines()"> Use itemized pricing</label>
+ <div id="items" oninput="preview()" ${items.length?'':'hidden'}>${items.map(lineRow).join('')}<div id="append"></div>
+ <button type="button" onclick="$('append').insertAdjacentHTML('beforebegin',lineRow());preview()">+ Part</button>
+ <button type="button" onclick="$('append').insertAdjacentHTML('beforebegin',lineRow({kind:'Labor',price:db.settings.rate}));preview()">+ Labor</button>
+ <p id="summary">Itemized pricing replaces the four flat pricing fields. Diagnostics and dyno remain separate.</p></div></div>`
+}
+function toggleLines(){
+ let on=$('useLines').checked
+ $('items').hidden=!on
+ $('items').querySelectorAll('input').forEach(x=>x.disabled=!on)
+ $('flat').disabled=on;$('flat').hidden=on
+ if(on)preview()
+}
+function lineTable(j){
+ return j.lines?.length?table(['Type','Description','Qty / hrs','Rate','Amount'],j.lines.map(l=>`<tr><td>${l.kind}</td><td>${E(l.item)}</td><td>${l.qty}</td><td>${M(l.price)}</td><td>${M(round(l.qty*l.price))}</td></tr>`)):'' 
+}
+function durationHours(j){return +((j?.minutes||60)/60).toFixed(5)}
+function conflicts(a,b){
+ let start=x=>Date.parse(x.slot+'Z'),end=x=>start(x)+60000*(+x.minutes||60)
+ return a.slot&&b.slot&&a.bay===(b.bay||'Bay 1')&&start(a)<end(b)&&start(b)<end(a)
+}
+function workflow(j){
+ let prior=db.jobs.filter(x=>x.id!==j.id&&j.vin&&x.vin?.toUpperCase()===j.vin.toUpperCase())
+ return `<div class="card no-print"><h3>Shop notes · internal only</h3>
+ <form onsubmit="event.preventDefault();let job=db.jobs.find(x=>x.id===selected);job.notes=this.notes.value;job.partsState=this.partsState.value;save()">
+ <label>Parts status<select name="partsState">${['Unreviewed','To order','Ordered','Received','Installed','Not needed'].map(s=>`<option ${j.partsState===s?'selected':''}>${s}</option>`).join('')}</select></label>
+ <label>Vendor, PO, tracking and technician notes<textarea name="notes" rows="4">${E(j.notes)}</textarea></label><button>Save notes</button></form>
+ <h3>Other jobs for this VIN</h3>${prior.map(x=>`<p>${x.id} · ${E(x.date)} · ${E(x.description)} · ${M(total(x))}</p>`).join('')||'No matches'}
+ <h3>Estimate history</h3>${(j.history||[]).map(x=>`<p>${E(x.at)} · ${E(x.description)} · ${M(x.amount)} · ${E(x.reply)}</p>`).join('')||'No previous revisions'}</div>`
+}
+
+const $=id=>document.getElementById(id), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), M=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'}), today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Chicago'}), month=()=>today().slice(0,7), id=()=>crypto.randomUUID(), sum=a=>a.reduce((x,y)=>x+y,0), round=n=>Math.round(n*100)/100;
+
+const demo={jobs:[{id:"WO-1002",date:today(),name:"Jordan Rivera (demo)",vehicle:shop.project,phone:"555-0100",description:"Installation · sample pricing",status:"Intake",bay:"BAY 1",slot:today()+"T10:00",minutes:240,parts:2000,cost:900,hours:8,rate:shop.rate,diag:0,dyno:0,dynoPrice:0,deposit:shop.deposit,payments:[],lines:[{kind:"Part",item:"Parts kit",price:2000,unit:900,qty:1},{kind:"Labor",item:"Install and verify",qty:8,price:shop.rate,unit:45}]}],expenses:[],leads:[{id:"sample",name:"Alex Lee (demo)",phone:"555-0101",vehicle:shop.request,description:"Rough idle after warmup",date:today()}],settings:{rate:shop.rate,diag:shop.diagnostic,dyno:shop.dyno,rent:shop.rent,lcd:0,parent:0,start:today()}}
+function request(method,body){
+ if(method==='POST'){try{localStorage.setItem(shop.id,body)}catch{}return 1}
+ try{return [...JSON.parse(localStorage.getItem(shop.id)),[]]}catch{return [0,demo,[]]}
+}
+let [version,db,views]=request(),leadId;
+function save(){version=request('POST',JSON.stringify([version,db]));render()}
+function convertLead(i){
+ let l=db.leads.find(x=>x.id===i);go('New intake');leadId=i;
+ for(let k of ['name','vehicle','description','phone'])document.querySelector('[name='+k+']').value=l[k]
+}
+function shareJob(){alert("Customer links are available in the server version.");return;
+ let j=db.jobs.find(j=>j.id===selected);j.token=crypto.randomUUID();j.sharedAt=Date.now();save()
+}
+function overview(){
+ return `<div class="card"><b>Sales demo · fictional records and rates only</b><p>Open the sample order or convert the sample request. Use sample data only. Changes stay in this browser when storage is available.</p><button onclick="openJob('WO-1002')">Open sample order</button> <button onclick="if(confirm('Reset all practice records?')){localStorage.removeItem(shop.id);location.reload()}">Reset practice</button>
+ <h3>Quote requests (${db.leads.length})</h3>${db.leads.map(l=>`<p>${E(l.date)} · ${E(l.name)} · ${E(l.phone)} · ${E(l.vehicle)}<br>${E(l.description)} <button onclick="convertLead('${l.id}')">Create estimate</button></p>`).join('')}
+ <h3>Appointments · Shop time</h3>${db.jobs.filter(j=>j.slot&&j.status!=='Released').sort((a,b)=>a.slot.localeCompare(b.slot)).map(j=>`<p>${E(j.bay)} · ${durationHours(j)} ${durationHours(j)===1?'hour':'hours'} · ${E(j.slot.replace('T',' '))} · ${E(j.vehicle)} · ${j.id} · ${E(j.partsState||"Parts unreviewed")} · ${E(j.reply||'Awaiting confirmation')}</p>`).join('')||'No appointments'}
+ <p>Page loads, last 30 days · ${views.map(([k,n])=>k+' '+n).join(' / ')||'None'}</p></div>`
+}
+let page='Dashboard',selected=null,period=month();function go(p){leadId=null;page=p;selected=null;render()}const labor=j=>j.lines?.length?tally(j.lines,"Labor"):round(j.hours*j.rate),total=j=>round(j.parts+labor(j)+j.diag+j.dyno*j.dynoPrice), paid=j=>sum(j.payments.map(p=>p.amount)), stages=j=>[round(j.parts*j.deposit/100),round(j.parts-round(j.parts*j.deposit/100)),round(labor(j)+j.diag+j.dyno*j.dynoPrice)], stagePaid=(j,i)=>sum(j.payments.filter(p=>p.stage===i).map(p=>p.amount));const field=(label,name,value='',type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" value="${E(value)}" ${extra}></label>`, num=(l,n,v=0)=>field(l,n,v,'number','min="0" step="0.01" required'), metric=(l,v)=>`<div class="card"><small>${l}</small><div class="metric">${v}</div></div>`, table=(headers,rows)=>`<div class="scroll"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||'<tr><td>No records</td></tr>'}</tbody></table></div>`;
+function report(){let receipts=db.jobs.flatMap(j=>j.payments.filter(p=>p.date.startsWith(period))),rev=sum(receipts.map(p=>p.amount)),expenses=sum(db.expenses.filter(x=>x.date.startsWith(period)).map(x=>x.amount)),profit=rev-expenses, start=new Date(db.settings.start+'T00:00:00'), end=new Date(start);end.setFullYear(end.getFullYear()+4);let active=period>=db.settings.start.slice(0,7)&&period<end.toISOString().slice(0,7),parent=active?Math.max(0,profit)*db.settings.parent/100:0,lcd=rev*db.settings.lcd/100;return {rev,expenses,profit,parent,lcd,net:profit-parent-lcd}}
+function render(){ $('nav').innerHTML=['Dashboard','Work orders','New intake','Customers','Inventory','Expenses','Reports','Settings'].map(p=>`<button class="${page===p?'active':''}" onclick="go('${p}')">${p}</button>`).join('');let r=report(), h=page==='Inventory'?stockPage():'';if(page==='Dashboard'){h=`<h2>Shop overview</h2><div class="grid">${metric('Collected this month',M(r.rev))}${metric('Open work orders',db.jobs.filter(j=>j.status!=='Released').length)}${metric('Outstanding balances',M(sum(db.jobs.map(j=>Math.max(0,total(j)-paid(j))))))}${metric('Service share this month',M(r.lcd))}</div><div class="card"><h3>Active builds</h3>${jobTable(db.jobs.filter(j=>j.status!=='Released'))}</div>`}if(page==='Work orders'){h=selected?detail(db.jobs.find(j=>j.id===selected)):`<h2>Work orders</h2><button class="gold" onclick="go('New intake')">+ New intake</button><div class="card">${jobTable(db.jobs)}</div>`}if(page==='New intake')h=jobForm();if(page==='Customers')h=`<h2>Customer & vehicle directory</h2><div class="card">${table(['Customer','Phone','Vehicle','VIN','Work order'],db.jobs.map(j=>`<tr><td>${E(j.name)}</td><td>${E(j.phone)}</td><td>${E(j.vehicle)}</td><td>${E(j.vin)}</td><td><button onclick="openJob('${j.id}')">${j.id}</button></td></tr>`))}</div>`;if(page==='Expenses')h=`<h2>Expense ledger</h2><div class="card"><form onsubmit="addExpense(event)">${field('Date','date',today(),'date','required')}${field('Description','description','','text','required')}${num('Amount','amount')}<label>Category<select name="category"><option>Parts</option><option>Dyno</option><option>Rent</option><option>Payroll</option><option>Utilities</option><option>Other</option></select></label><button class="gold">Record expense</button></form><div class="actions"><button onclick="quickExpense('Dyno',db.settings.dyno)">Record dyno use ($${db.settings.dyno})</button><button onclick="quickExpense('Rent',db.settings.rent)">Record rent ($${db.settings.rent})</button></div>${table(['Date','Description','Category','Amount',''],db.expenses.map(x=>`<tr><td>${E(x.date)}</td><td>${E(x.description)}</td><td>${E(x.category)}</td><td>${M(x.amount)}</td><td><button onclick="removeExpense('${x.id}')">Delete</button></td></tr>`))}</div>`;if(page==='Reports')h=`<h2>Monthly cash report</h2><label>Reporting month<input type="month" value="${period}" onchange="period=this.value;render()"></label><div class="grid">${metric('Payments collected',M(r.rev))}${metric('Recorded expenses',M(r.expenses))}${metric('Cash surplus before shares',M(r.profit))}${metric('Partner share (estimate)',M(r.parent))}${metric('Service revenue share',M(r.lcd))}${metric('Remaining cash (estimate)',M(r.net))}</div><p class="muted">Cash-basis illustration only. Enter all actual expenses separately; work-order estimated costs are not automatically posted. Sales tax, refunds, accruals and exact contract profit definitions are not implemented. Parent share uses whole months during the four-year term.</p><button onclick="exportCSV()">Export payment & expense CSV</button>`;if(page==='Settings')h=`<h2>Shop settings</h2><div class="card"><form onsubmit="settings(event)">${num('Hourly labor rate','rate',db.settings.rate)}${num('Diagnostic fee','diag',db.settings.diag)}${num('Dyno cost per use','dyno',db.settings.dyno)}${num('Monthly rent','rent',db.settings.rent)}${num('Service revenue %','lcd',db.settings.lcd)}${num('Partner profit %','parent',db.settings.parent)}${field('Parent agreement start (placeholder)','start',db.settings.start,'date','required')}<button class="gold">Save settings</button></form></div><div class="card"><h3>Local data</h3><button onclick="download(shop.id+'-backup.json',JSON.stringify(db,null,2),'application/json')">Export backup</button> </div>`;$('main').innerHTML=(page==='Dashboard'?attention()+overview():'')+h+'<p class="muted no-print">Pilot • fictional data only • shares are projections • post actual parts, rent and dyno expenses separately</p>'}
+function jobTable(jobs){return table(['Order','Customer / vehicle','Status','Total','Balance',''],jobs.map(j=>`<tr><td>${j.id}</td><td>${E(j.name)}<br><small>${E(j.vehicle)}</small></td><td>${E(j.status)}</td><td>${M(total(j))}</td><td>${M(total(j)-paid(j))}</td><td><button onclick="openJob('${j.id}')">Open</button></td></tr>`))}function openJob(i){page='Work orders';selected=i;render()}
+function jobForm(j){return `<h2>${j?'Edit work order':'Vehicle intake'}</h2><div class="card"><form onsubmit="saveJob(event,'${j?.id||''}')">${field('Customer name','name',j?.name,'text','required')}${field('Phone','phone',j?.phone)}${field('Email','email',j?.email,'email')}${field('Year / make / model','vehicle',j?.vehicle,'text','required')}${field('Appointment (Central)','slot',j?.slot,'datetime-local')}${field('Bay','bay',j?.bay||'Bay 1','text','required')}${field('Duration (hours)','durationHours',durationHours(j),'number','min="0.01666" max="168" step="any" required')}${field('VIN','vin',j?.vin)}${field('Mileage','mileage',j?.mileage)}${field('Scope visible to customer','description',j?.description,'text','required')}${itemEditor(j)}<fieldset id="flat" ${j?.lines?.length?'hidden disabled':''}><div class="grid">${num('Parts selling price','parts',j?.parts??0)}${num('Estimated parts cost','cost',j?.cost??0)}${num('Labor hours','hours',j?.hours??0)}${num('Hourly rate','rate',j?.rate??db.settings.rate)}</div></fieldset>${num('Diagnostic charge (0 if none)','diag',j?.diag??0)}${num('Dyno sessions','dyno',j?.dyno??0)}${num('Customer dyno price per session','dynoPrice',j?.dynoPrice??0)}${field('Initial parts deposit %','deposit',j?.deposit??shop.deposit,'number','min="0" max="100" required')}${field('Authorization reference (prints on invoice)','authorization',j?.authorization)}<button class="gold">Save work order</button></form></div>`}
+function saveJob(e,i){e.preventDefault();let a=Object.fromEntries(new FormData(e.target));a.minutes=Math.round(Number(a.durationHours??1)*60);delete a.durationHours;if(!Number.isInteger(a.minutes)||a.minutes<1||a.minutes>10080)return alert('Enter a duration up to 168 hours.');for(let k of ['parts','cost','hours','rate','diag','dyno','dynoPrice','deposit'])a[k]=+a[k];a.lines=$('useLines')?.checked?collect($('items')):[]
+if($('useLines')?.checked&&!a.lines.length)return alert('Add a part or labor line first.')
+if(a.lines.length){a.parts=tally(a.lines,'Part');a.cost=tally(a.lines,'Part','unit');a.hours=round(sum(a.lines.filter(l=>l.kind==='Labor').map(l=>l.qty)));a.rate=a.hours?round(tally(a.lines,'Labor')/a.hours):0}
+a.laborTotal=labor(a);for(let k of ['item','qty','price','unit'])delete a[k]
+a.bay=(a.bay||'Bay 1').trim().toUpperCase();let old=db.jobs.find(j=>j.id===i);if(a.slot&&db.jobs.some(x=>x.id!==i&&conflicts(a,x)&&x.status!=='Released'))return alert('This bay is already booked during that time.');
+if(old){if(old.status==='Released')return alert('Released orders are closed. Create another work order.');if(old.token||old.reply||old.authorization){if(!confirm('Saving this estimate clears authorization and revokes its link. Continue?'))return;a.token=null;a.reply=null;a.authorization="";a.status="Intake"}let candidate={...old,...a};if(stages(candidate).some((v,k)=>v<stagePaid(old,k))){alert('Cannot reduce a milestone below payments already recorded.');return}(old.history??=[]).push({at:new Date().toISOString(),description:old.description,amount:total(old),reply:old.reply||'No response',lines:old.lines});Object.assign(old,a)}else{old={...a,id:'WO-'+id().slice(0,8).toUpperCase(),date:today(),status:'Intake',payments:[]};db.jobs.push(old);db.leads=db.leads.filter(l=>l.id!==leadId);leadId=null}page='Work orders';selected=old.id;save()}
+function detail(j){let amounts=stages(j);return `<div class="actions no-print"><button onclick="go('Work orders')">Back</button><button onclick="document.getElementById('main').innerHTML=jobForm(db.jobs.find(j=>j.id===selected))">Edit estimate</button><button onclick="window.print()">Print / save PDF</button></div><div class="card"><small>${E(shop.name)} · ${['Finished','Released'].includes(j.status)?'INVOICE':'ESTIMATE / WORK ORDER'}</small>
+<div class="no-print"><p>${E(j.slot)} · ${E(j.reply||'No portal response')}</p>
+${j.token?`<a style="color:#efbd42" target="_blank" href="/estimate/${j.token}">Open customer portal ↗</a> <button onclick="db.jobs.find(x=>x.id===selected).token=null;save()">Revoke link</button>`:'<button onclick="shareJob()">Portal requires server</button>'}</div><small></small><h2>${j.id} — ${E(j.vehicle)}</h2><p>${E(j.name)} • ${E(j.phone)} • ${E(j.email)}<br>VIN: ${E(j.vin)} • Mileage: ${E(j.mileage)}<br>${E(j.description)}<br>Authorization: ${E(j.reply||j.authorization||'Not recorded')}</p>${lineTable(j)}<p>Parts ${M(j.parts)} | Labor ${M(labor(j))} | Diagnostics ${M(j.diag)} | Dyno ${M(j.dyno*j.dynoPrice)}</p><div class="grid">${metric('Estimate before tax',M(total(j)))}${metric('Received',M(paid(j)))}${metric('Balance',M(total(j)-paid(j)))}</div><label class="no-print">Job status<select onchange="setStatus(this.value)">${['Intake','Working','Finished','Released'].map(s=>`<option ${s===j.status?'selected':''}>${s}</option>`).join('')}</select></label></div>${['1 — Intake: initial parts','2 — Midpoint: remaining parts','3 — Completion: labor & services'].map((s,i)=>{let p=stagePaid(j,i),due=round(amounts[i]-p);return `<div class="card"><h3>${s}</h3><p>Scheduled ${M(amounts[i])} · Received ${M(p)} · Due ${M(due)}</p><div class="bar"><i style="width:${amounts[i]?Math.min(100,p/amounts[i]*100):100}%"></i></div>${due>0?`<form onsubmit="payment(event,${i})">${field('Amount','amount',due,'number',`min="0.01" max="${due}" step="0.01" required`)}${field('Payment date','date',today(),'date','required')}<label>Method<select name="method"><option>Zelle</option><option>Cash</option><option>Check</option></select></label>${field('Reference','reference')}<button class="gold">Record payment</button></form>`:'<p>Milestone settled</p>'}</div>`}).join('')}<div class="card"><h3>Payment history</h3>${table(['Date','Milestone','Method','Reference','Amount'],j.payments.map(p=>`<tr><td>${E(p.date)}</td><td>${p.stage+1}</td><td>${E(p.method)}</td><td>${E(p.reference)}</td><td>${M(p.amount)}</td></tr>`))}</div>${workflow(j)}`}
+function setStatus(s){let j=db.jobs.find(j=>j.id===selected);if(j.status==='Released'){render();return}
+if(s!=='Intake'&&(!j.authorization?.trim()&&!j.reply?.startsWith('Approve ·')||j.reply?.startsWith('Request changes'))){alert('Record authorization or obtain customer approval first.');render();return}
+if(s==='Released'&&paid(j)<total(j)-.005){alert('Outstanding balance must be settled before release.');render();return}j.status=s;save()}function payment(e,i){e.preventDefault();let j=db.jobs.find(j=>j.id===selected),a=Object.fromEntries(new FormData(e.target));a.amount=round(+a.amount);if(a.amount<=0||a.amount>round(stages(j)[i]-stagePaid(j,i)))return alert('Invalid payment amount');j.payments.push({...a,stage:i,id:id()});save()}function addExpense(e){e.preventDefault();let a=Object.fromEntries(new FormData(e.target));db.expenses.push({...a,amount:+a.amount,id:id()});save()}function quickExpense(category,amount){if(confirm(`Record ${category} expense of ${M(amount)} today?`)){db.expenses.push({id:id(),date:today(),category,description:category,amount});save()}}function removeExpense(i){if(confirm('Delete this expense?')){db.expenses=db.expenses.filter(x=>x.id!==i);save()}}function settings(e){e.preventDefault();let a=Object.fromEntries(new FormData(e.target));for(let k in a)if(k!=='start')a[k]=+a[k];if(a.lcd>100||a.parent>100)return alert('Percentages must not exceed 100');db.settings=a;save()}function download(name,data,type){let u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}function exportCSV(){let rows=[['Date','Type','Reference','Amount'],...db.jobs.flatMap(j=>j.payments.filter(p=>p.date.startsWith(period)).map(p=>[p.date,'Payment '+p.method,j.id,p.amount])),...db.expenses.filter(x=>x.date.startsWith(period)).map(x=>[x.date,'Expense '+x.category,x.description,-x.amount])];download(shop.id+'-'+period+'.csv',rows.map(r=>r.map(v=>'"'+String(v).replace(/^[=+@-](?=\D)/,"'$&").replaceAll('"','""')+'"').join(',')).join('\n'),'text/csv')}render();</script></html>
+
